@@ -1,5 +1,7 @@
 // src/ProductPage.tsx  — 모든 게 여기 있다
-import { useState, useEffect } from "react";
+import { useState, useEffect, ChangeEvent } from "react";
+
+import { getProduct, postProduct, deleteProduct } from "./api";
 
 interface Product {
   id: number;
@@ -7,54 +9,79 @@ interface Product {
   price: number;
 }
 
-export default function ProductSection() {
-  const [products, setProducts] = useState<Product[]>([]);
+const validateProduct = (name: string, price: string) => {
+  if (name.length === 0 || name.length > 100) {
+    throw new Error("상품명은 1~100자여야 합니다");
+  }
+  if (Number(price) <= 0) {
+    throw new Error("가격은 0보다 커야 합니다");
+  }
+};
+
+const useProductForm = () => {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/products")
-      .then((res) => res.json())
-      .then(setProducts);
-  }, []);
+  const handleNameChange = (e: ChangeEvent<HTMLInputElement>) =>
+    setName(e.target.value);
+  const handlePriceChange = (e: ChangeEvent<HTMLInputElement>) =>
+    setPrice(e.target.value);
 
-  const handleAdd = async () => {
-    if (name.length === 0 || name.length > 100) {
-      setError("상품명은 1~100자여야 합니다");
-      return;
-    }
-    if (Number(price) <= 0) {
-      setError("가격은 0보다 커야 합니다");
-      return;
-    }
-    setError("");
-    const res = await fetch("/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price: Number(price) }),
-    });
-    const product = await res.json();
-    setProducts((prev) => [...prev, product]);
+  const reset = () => {
     setName("");
     setPrice("");
   };
 
+  return { name, price, handleNameChange, handlePriceChange, reset };
+};
+
+const useGetProducts = () => {
+  const [products, setProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    getProduct().then(setProducts);
+  }, []);
+
+  return { products, setProducts };
+};
+
+export default function ProductSection() {
+  const { products, setProducts } = useGetProducts();
+
+  const [error, setError] = useState("");
+
+  const { name, price, handleNameChange, handlePriceChange, reset } =
+    useProductForm();
+  const handleAdd = async () => {
+    try {
+      validateProduct(name, price);
+      setError("");
+
+      const res = await postProduct(name, price);
+      const product = await res.json();
+
+      setProducts((prev) => [...prev, product]);
+
+      reset();
+    } catch (error) {
+      if (error instanceof Error) {
+        setError(error.message);
+        return;
+      }
+    }
+  };
+
   const handleDelete = async (id: number) => {
-    await fetch(`/products/${id}`, { method: "DELETE" });
+    await deleteProduct(id);
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
   return (
     <div>
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="상품명"
-      />
+      <input value={name} onChange={handleNameChange} placeholder="상품명" />
       <input
         value={price}
-        onChange={(e) => setPrice(e.target.value)}
+        onChange={handlePriceChange}
         placeholder="가격"
         type="number"
       />
