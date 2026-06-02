@@ -1,48 +1,28 @@
 // src/ProductPage.tsx  — 모든 게 여기 있다
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import useError from "./hooks/useError";
+import useProductSection from "./hooks/useProductSection";
 
-interface Product {
-  id: number;
-  name: string;
-  price: number;
-}
+// ProductSection 내부에서 api를 호출하기 때문에 테스트가 어려울듯?
+// 언제든지 변할 수 있는 도메인 규칙(ex. 상품명 글자 수 제한)이 중복으로 여러 컴포넌트에 명시되어있다면 변경에 용이하지 않음
+// 상품에 대한 정보(price, name) 종류가 추가되면 상태, handle로직, ui 까지 모두 고쳐야 함
 
 export default function ProductSection() {
-  const [products, setProducts] = useState<Product[]>([]);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/products")
-      .then((res) => res.json())
-      .then(setProducts);
-  }, []);
+  const { products, addProduct, handleDelete } = useProductSection(name, price);
+  const { error, errorHandleAdd } = useError(name, price);
 
   const handleAdd = async () => {
-    if (name.length === 0 || name.length > 100) {
-      setError("상품명은 1~100자여야 합니다");
-      return;
-    }
-    if (Number(price) <= 0) {
-      setError("가격은 0보다 커야 합니다");
-      return;
-    }
-    setError("");
-    const res = await fetch("/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price: Number(price) }),
-    });
-    const product = await res.json();
-    setProducts((prev) => [...prev, product]);
+    // 검증 실패시
+    const isValid = errorHandleAdd();
+    if (!isValid) return;
+
+    // 검증 통과시
+    await addProduct();
     setName("");
     setPrice("");
-  };
-
-  const handleDelete = async (id: number) => {
-    await fetch(`/products/${id}`, { method: "DELETE" });
-    setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
   return (
