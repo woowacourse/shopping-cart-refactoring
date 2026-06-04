@@ -1,65 +1,90 @@
 // src/ProductPage.tsx  — 모든 게 여기 있다
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import useProducts from "./hooks/feature/useProducts";
+import useAddProduct from "./hooks/feature/useAddProduct";
+import { checkValidProduct } from "./libs";
+import useDeleteProduct from "./hooks/feature/useDeleteProduct";
 
-interface Product {
-  id: number;
-  name: string;
-  price: number;
-}
+// interface Product {
+//   id: number;
+//   name: string;
+//   price: number;
+// }
 
 export default function ProductSection() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const { data: products } = useProducts();
+  const { mutate: addProduct } = useAddProduct();
+  const { mutate: deleteProduct } = useDeleteProduct();
+
+  // 사용자 입력 => 추상화는 나중에~~~~~~
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+
+  // 에러 메시지
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/products")
-      .then((res) => res.json())
-      .then(setProducts);
-  }, []);
-
   const handleAdd = async () => {
-    if (name.length === 0 || name.length > 100) {
-      setError("상품명은 1~100자여야 합니다");
+    // 입력 검증 - 도메인 로직
+    const { status, message } = checkValidProduct(name, Number(price));
+
+    if (status === "error") {
+      setError(message);
       return;
     }
-    if (Number(price) <= 0) {
-      setError("가격은 0보다 커야 합니다");
-      return;
-    }
+
     setError("");
-    const res = await fetch("/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price: Number(price) }),
-    });
-    const product = await res.json();
-    setProducts((prev) => [...prev, product]);
+
+    // 서버에 추가 요청
+    addProduct(
+      { name, price },
+      {
+        onError: (err) => {
+          setError("상품 추가에 실패했습니다");
+        },
+      },
+    );
+
     setName("");
     setPrice("");
   };
 
   const handleDelete = async (id: number) => {
-    await fetch(`/products/${id}`, { method: "DELETE" });
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+    deleteProduct(
+      { id },
+      {
+        onSuccess: () => {
+          // 성공 시 UI 업데이트 - 캐시 무효화
+          // setProducts((prev) => prev.filter((product) => product.id !== id));
+        },
+        onError: (err) => {
+          setError("상품 삭제에 실패했습니다");
+        },
+      },
+    );
   };
+
+  // if (!products) {
+  //   // 로딩 상태 추가하기
+  //   return <p>상품을 불러오는 중...</p>;
+  // }
 
   return (
     <div>
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="상품명"
-      />
-      <input
-        value={price}
-        onChange={(e) => setPrice(e.target.value)}
-        placeholder="가격"
-        type="number"
-      />
-      <button onClick={handleAdd}>추가</button>
-      {error && <p>{error}</p>}
+      <>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="상품명"
+        />
+        <input
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder="가격"
+          type="number"
+        />
+        <button onClick={handleAdd}>추가</button>
+        {error && <p>{error}</p>}
+      </>
       <ul>
         {products.map((product) => (
           <li key={product.id}>
