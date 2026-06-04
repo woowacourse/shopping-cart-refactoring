@@ -1,48 +1,30 @@
 // src/ProductPage.tsx  — 모든 게 여기 있다
-import { useState, useEffect } from "react";
-
-interface Product {
-  id: number;
-  name: string;
-  price: number;
-}
+import { useState } from "react";
+import useProduct from "./service/useProduct";
+import useValidationError from "./service/useValidationError";
+import { validateProduct } from "./domain/validators";
+import { fetchApi } from "./infrastructure/fetchApi";
 
 export default function ProductSection() {
-  const [products, setProducts] = useState<Product[]>([]);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [error, setError] = useState("");
+  const priceToNumber = Number(price);
 
-  useEffect(() => {
-    fetch("/products")
-      .then((res) => res.json())
-      .then(setProducts);
-  }, []);
+  const { error, checkError } = useValidationError(() =>
+    validateProduct(name, priceToNumber),
+  );
 
-  const handleAdd = async () => {
-    if (name.length === 0 || name.length > 100) {
-      setError("상품명은 1~100자여야 합니다");
-      return;
-    }
-    if (Number(price) <= 0) {
-      setError("가격은 0보다 커야 합니다");
-      return;
-    }
-    setError("");
-    const res = await fetch("/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price: Number(price) }),
-    });
-    const product = await res.json();
-    setProducts((prev) => [...prev, product]);
+  const { products, addProduct, deleteProduct } = useProduct(
+    name,
+    priceToNumber,
+    fetchApi,
+  );
+
+  const handleAdd = () => {
+    checkError();
+    addProduct();
     setName("");
     setPrice("");
-  };
-
-  const handleDelete = async (id: number) => {
-    await fetch(`/products/${id}`, { method: "DELETE" });
-    setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
   return (
@@ -64,7 +46,7 @@ export default function ProductSection() {
         {products.map((product) => (
           <li key={product.id}>
             {product.name} — {product.price.toLocaleString()}원
-            <button onClick={() => handleDelete(product.id)}>삭제</button>
+            <button onClick={() => deleteProduct(product.id)}>삭제</button>
           </li>
         ))}
       </ul>
