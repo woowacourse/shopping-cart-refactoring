@@ -1,22 +1,19 @@
 import type { Product } from "../domain/product";
+import type { HttpClient } from "../http/httpClient";
 import type { ProductRepository } from "./productRepository";
 
 export class HttpProductRepository implements ProductRepository {
-  async getAll(): Promise<Product[]> {
-    const res = await fetch("/products");
-    return res.json();
+  constructor(private http: HttpClient) {}
+
+  getAll(): Promise<Product[]> {
+    return this.http.get("/products");
   }
 
-  async add(name: string, price: number): Promise<Product> {
-    const res = await fetch("/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price }),
-    });
-    return res.json();
+  add(name: string, price: number): Promise<Product> {
+    return this.http.post("/products", { name, price });
   }
 
-  async remove(id: number): Promise<void> {
-    await fetch(`/products/${id}`, { method: "DELETE" });
+  remove(id: number): Promise<void> {
+    return this.http.delete(`/products/${id}`);
   }
 }
